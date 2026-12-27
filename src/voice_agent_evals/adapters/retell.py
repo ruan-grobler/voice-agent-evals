@@ -8,6 +8,7 @@ never at a live booking system.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import time
@@ -131,6 +132,7 @@ class RetellSession:
     def __init__(self, api: RetellAPI, chat: dict[str, Any]) -> None:
         self.api = api
         self.chat_id = str(chat["chat_id"])
+        self._ended = False
         self._opening = list(chat.get("message_with_tool_calls") or [])
 
     def greet(self) -> AgentTurn:
@@ -141,12 +143,21 @@ class RetellSession:
     def reply(self, caller_text: str) -> AgentTurn:
         return self._send(caller_text)
 
+    def close(self) -> None:
+        # Retell keeps a chat open until it is ended. Failing to end one does not change the result.
+        if not self._ended:
+            self._ended = True
+            with contextlib.suppress(AgentError):
+                self.api.request("PATCH", f"/end-chat/{self.chat_id}")
+
     def _send(self, text: str) -> AgentTurn:
         body = {"chat_id": self.chat_id, "content": text, "idempotency_key": uuid.uuid4().hex}
         answer = self.api.request("POST", "/create-chat-completion", body)
         if not isinstance(answer, dict) or not isinstance(answer.get("messages"), list):
             raise AgentError("Retell answered a chat message without a list of messages")
-        return to_turn(answer["messages"])
+        turn = to_turn(answer["messages"])
+        self._ended = self._ended or turn.ended_call
+        return turn
 
 
 class RetellChatAdapter:

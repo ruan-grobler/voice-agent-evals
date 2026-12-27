@@ -177,6 +177,9 @@ class ScriptedSession:
         self.heard.append(caller_text)
         return self.turns.pop(0)
 
+    def close(self) -> None:
+        return None
+
 
 def caller_sim(dental: BusinessProfile, *lines: str, max_turns: int = 6) -> CallerSimulator:
     llm = FakeLLM({"caller": [reply(line) for line in lines]})

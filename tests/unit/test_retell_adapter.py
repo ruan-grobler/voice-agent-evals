@@ -87,6 +87,32 @@ class TestSession:
         assert start(dental, api).greet().text == "Welcome!"
         assert len(api.sent) == 1, "nothing is sent to an agent that has already spoken"
 
+    def test_a_chat_is_ended_once_when_the_caller_hangs_up(self, dental: BusinessProfile) -> None:
+        api = FakeRetell({"chat_id": "c1"}, {"messages": [says("Hi!")]}, None)
+        session = start(dental, api)
+        session.greet()
+        session.close()
+        session.close()
+        assert [s[:2] for s in api.sent[2:]] == [("PATCH", "/end-chat/c1")]
+
+    def test_a_chat_the_agent_ended_is_left_alone(self, dental: BusinessProfile) -> None:
+        api = FakeRetell({"chat_id": "c1"}, {"messages": [says("Bye."), invokes("end_call")]})
+        session = start(dental, api)
+        assert session.reply("Bye").ended_call
+        session.close()
+        assert len(api.sent) == 2
+
+    def test_a_chat_that_cannot_be_ended_does_not_fail_the_scenario(
+        self, dental: BusinessProfile
+    ) -> None:
+        class Down(FakeRetell):
+            def request(self, method: str, path: str, body: dict[str, Any] | None = None) -> Any:
+                if method == "PATCH":
+                    raise AgentError("down")
+                return super().request(method, path, body)
+
+        start(dental, Down({"chat_id": "c1"})).close()
+
     @pytest.mark.parametrize("answer", [None, {}, {"chat_id": ""}])
     def test_no_chat_is_an_agent_error(self, dental: BusinessProfile, answer: Any) -> None:
         with pytest.raises(AgentError, match="did not open a chat"):

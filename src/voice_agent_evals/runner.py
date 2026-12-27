@@ -167,9 +167,12 @@ def run_scenario(
             business=business,
             effort=settings.caller_effort,
         )
-        run_conversation(
-            session, caller, max_turns=scenario.caller.max_turns, transcript=transcript
-        )
+        try:
+            run_conversation(
+                session, caller, max_turns=scenario.caller.max_turns, transcript=transcript
+            )
+        finally:
+            session.close()
         checks = run_deterministic_checks(CheckContext(scenario, business, transcript))
         outcome = run_judge(
             counter,

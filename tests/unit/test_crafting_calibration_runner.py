@@ -299,9 +299,12 @@ class TestRunner:
         scenarios: dict[str, Scenario],
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
+        sent: list[str] = []
+
         def answer(
             _self: RetellClient, method: str, path: str, body: dict[str, Any] | None = None
         ) -> Any:
+            sent.append(path)
             if path == "/create-chat":
                 return {"chat_id": "c1"}
             return {"messages": [{"role": "agent", "content": "Hi, I'm the AI assistant."}]}
@@ -315,6 +318,7 @@ class TestRunner:
         live = RunSettings(mode="live")
         result = run_suite(project, spec, picked, live, client_factory=FakeFactory())
         assert result.runs[0].transcript.turns[0].text == "Hi, I'm the AI assistant."
+        assert sent[-1] == "/end-chat/c1", "the caller hung up, so the suite ends the chat"
         assert result.runs[0].status == "pass" and result.provenance == "live Retell agent"
         for mode in ("replay", "record"):
             with pytest.raises(ConfigError, match="live mode only"):

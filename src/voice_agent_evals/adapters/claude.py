@@ -67,6 +67,9 @@ class ClaudeSession:
     def reply(self, caller_text: str) -> AgentTurn:
         return self._turn(caller_text)
 
+    def close(self) -> None:
+        return None
+
     def request(self) -> dict[str, Any]:
         """The exact Messages API arguments for the next call."""
         return {
