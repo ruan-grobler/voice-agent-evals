@@ -74,7 +74,7 @@ The fixed prompt costs more per run ($1.17 against $0.76) because it is longer a
 flowchart LR
     S[Scenario YAML<br/>persona, goal, expectations] --> R[Runner]
     R --> C[Caller simulator<br/>LLM plays the caller]
-    R --> A[Agent adapter<br/>Claude text adapter<br/>Retell adapter documented]
+    R --> A[Agent adapter<br/>Claude text adapter<br/>Retell chat adapter]
     C <-->|turns| A
     A -->|tool calls| B[Mock backend<br/>bookings, orders, escalations]
     C & A & J --> L[LLM layer<br/>replay / record / live]
@@ -227,7 +227,7 @@ CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs lint (ruff), type
 
 1. Record real cassettes with a key and re-run the judge calibration live, then put the measured numbers in this README.
 2. Run 3 to 5 trials per scenario in live mode and gate on pass rates, because one good call does not prove a prompt.
-3. Turn the [Retell adapter sketch](docs/retell-adapter.md) into tested code, to test a deployed voice agent rather than its prompt.
+3. Run the [Retell adapter](docs/retell-adapter.md) against a live Retell account (so far it is tested against a fake API), and connect the mock backend to the custom functions of the agent.
 4. Add prompt caching on the agent's system prompt and tools, which should cut most of the input cost.
 5. Grow the library from real failure logs: every bad production call becomes a new scenario.
 6. Add audio level tests (speech to text errors, barge in, latency), which text testing cannot see.

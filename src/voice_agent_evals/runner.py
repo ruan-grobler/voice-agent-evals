@@ -44,6 +44,7 @@ from voice_agent_evals.project import Project
 from voice_agent_evals.prompts import PromptError
 from voice_agent_evals.results import RunResult, ScenarioRun, ScenarioStatus
 from voice_agent_evals.scenarios import Scenario
+from voice_agent_evals.schema import ConfigError
 from voice_agent_evals.transcript import Transcript
 
 Mode = Literal["replay", "record", "live"]
@@ -166,9 +167,12 @@ def run_scenario(
             business=business,
             effort=settings.caller_effort,
         )
-        run_conversation(
-            session, caller, max_turns=scenario.caller.max_turns, transcript=transcript
-        )
+        try:
+            run_conversation(
+                session, caller, max_turns=scenario.caller.max_turns, transcript=transcript
+            )
+        finally:
+            session.close()
         checks = run_deterministic_checks(CheckContext(scenario, business, transcript))
         outcome = run_judge(
             counter,
@@ -216,6 +220,9 @@ def run_suite(
     client_factory: ClientFactory | None = None,
     progress: Progress | None = None,
 ) -> RunResult:
+    if agent.adapter == "retell" and settings.mode != "live":
+        # Cassettes hold Claude API calls. Retell's side of a call would be missing from them.
+        raise ConfigError(f"agent {agent.id} runs on Retell, which works in live mode only")
     rubric = project.rubric_path.read_text(encoding="utf-8")
     adapter = make_adapter(agent)
     factory = client_factory or default_client_factory(project, settings)
@@ -265,8 +272,8 @@ def run_suite(
         label = " + ".join(sorted(provenance)) or "none"
         source = f"replay of {label} cassettes"
     else:
-        source = "live Claude API" + (
-            " (recorded to cassettes)" if settings.mode == "record" else ""
-        )
+        source = "live Retell agent" if agent.adapter == "retell" else "live Claude API"
+        if settings.mode == "record":
+            source += " (recorded to cassettes)"
     model_names = {str(role): model for role, model in models.items()}
     return RunResult(agent.id, agent.name, settings.mode, source, model_names, runs)

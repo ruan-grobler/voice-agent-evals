@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 
 from tests.helpers import NOW, FakeLLM, make_scenario, reply, tool_use
@@ -12,6 +14,7 @@ from voice_agent_evals.adapters.base import (
     SessionContext,
 )
 from voice_agent_evals.adapters.claude import ClaudeSession
+from voice_agent_evals.adapters.retell import RetellChatAdapter
 from voice_agent_evals.agents import AgentSpec, list_agents, load_agent
 from voice_agent_evals.backend import MockBackend
 from voice_agent_evals.business import BusinessProfile
@@ -20,6 +23,7 @@ from voice_agent_evals.conversation import run_conversation
 from voice_agent_evals.llm import LLMResponse, Usage
 from voice_agent_evals.project import Project
 from voice_agent_evals.scenarios import Fixtures
+from voice_agent_evals.schema import ConfigError
 from voice_agent_evals.transcript import Transcript
 
 
@@ -173,6 +177,9 @@ class ScriptedSession:
         self.heard.append(caller_text)
         return self.turns.pop(0)
 
+    def close(self) -> None:
+        return None
+
 
 def caller_sim(dental: BusinessProfile, *lines: str, max_turns: int = 6) -> CallerSimulator:
     llm = FakeLLM({"caller": [reply(line) for line in lines]})
@@ -220,6 +227,41 @@ class TestConversation:
             agent, caller_sim(dental), max_turns=5, transcript=Transcript()
         )
         assert transcript.ended_by == "agent"
+
+
+RETELL_YAML = """
+id: booking-line
+name: Booking line on Retell
+description: The deployed agent.
+adapter: retell
+retell_agent_id: agent_abc
+"""
+
+
+def test_a_retell_agent_needs_no_prompt_or_model(tmp_path: Path) -> None:
+    (tmp_path / "agents").mkdir()
+    path = tmp_path / "agents" / "booking-line.yaml"
+    path.write_text(RETELL_YAML, encoding="utf-8")
+    adapter = make_adapter(load_agent(Project(tmp_path), "booking-line"))
+    assert isinstance(adapter, RetellChatAdapter)
+    assert (adapter.agent_id, adapter.retell_agent_id) == ("booking-line", "agent_abc")
+
+
+@pytest.mark.parametrize(
+    ("old", "new"),
+    [
+        ("retell_agent_id: agent_abc", ""),
+        ("adapter: retell", "adapter: retell\nmodel: claude-opus-5-5"),
+        ("adapter: retell", "adapter: claude\nprompt: p.md\nmodel: claude-opus-5-5"),
+        ("adapter: retell\nretell_agent_id: agent_abc", "adapter: claude"),
+    ],
+)
+def test_settings_of_the_other_adapter_are_refused(tmp_path: Path, old: str, new: str) -> None:
+    (tmp_path / "agents").mkdir()
+    path = tmp_path / "agents" / "booking-line.yaml"
+    path.write_text(RETELL_YAML.replace(old, new), encoding="utf-8")
+    with pytest.raises(ConfigError, match="invalid agent file"):
+        load_agent(Project(tmp_path), "booking-line")
 
 
 def test_agent_specs(project: Project) -> None:

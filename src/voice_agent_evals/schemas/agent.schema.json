@@ -3,16 +3,23 @@
   "title": "An agent version under test: prompt template plus model settings",
   "type": "object",
   "additionalProperties": false,
-  "required": ["id", "name", "description", "adapter", "prompt", "model"],
+  "required": ["id", "name", "description", "adapter"],
   "properties": {
     "id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9_-]*$"},
     "name": {"type": "string"},
     "description": {"type": "string"},
-    "adapter": {"enum": ["claude"]},
+    "adapter": {"enum": ["claude", "retell"]},
+    "retell_agent_id": {"type": "string", "minLength": 1, "description": "The Retell chat agent to test. Retell holds its prompt and model."},
     "prompt": {"type": "string", "description": "Prompt template file, relative to agents/."},
     "model": {"type": "string", "pattern": "^claude-"},
     "effort": {"enum": ["low", "medium", "high", "xhigh", "max"], "default": "low"},
     "max_tokens": {"type": "integer", "minimum": 256, "maximum": 64000, "default": 4096},
     "max_tool_rounds": {"type": "integer", "minimum": 1, "maximum": 10, "default": 4}
-  }
+  },
+  "if": {"properties": {"adapter": {"const": "retell"}}},
+  "then": {
+    "required": ["retell_agent_id"],
+    "properties": {"prompt": false, "model": false, "effort": false, "max_tokens": false, "max_tool_rounds": false}
+  },
+  "else": {"required": ["prompt", "model"], "properties": {"retell_agent_id": false}}
 }

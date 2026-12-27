@@ -3,8 +3,8 @@
 The suite never talks to a voice platform directly. It drives an
 `AgentSession`: the agent speaks first (`greet`), then answers each caller
 utterance (`reply`). A session reports what it said and which tools it called.
-The shipped `ClaudeTextAdapter` runs a system prompt and tool schemas on the
-Claude API. docs/retell-adapter.md shows how to drive a Retell agent instead.
+`ClaudeTextAdapter` runs a system prompt and tool schemas on the Claude API.
+`RetellChatAdapter` drives an agent on Retell (docs/retell-adapter.md).
 """
 
 from __future__ import annotations
@@ -47,6 +47,10 @@ class AgentSession(Protocol):
     def greet(self) -> AgentTurn: ...
 
     def reply(self, caller_text: str) -> AgentTurn: ...
+
+    def close(self) -> None:
+        """Called once when the call is over, also when it broke. Must not raise."""
+        ...
 
 
 class AgentAdapter(Protocol):
