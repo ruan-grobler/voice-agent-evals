@@ -16,6 +16,7 @@ def _no_live_credentials(monkeypatch: pytest.MonkeyPatch) -> None:
     for name in (
         "ANTHROPIC_API_KEY",
         "ANTHROPIC_AUTH_TOKEN",
+        "RETELL_API_KEY",
         "VAE_CALLER_MODEL",
         "VAE_JUDGE_MODEL",
     ):

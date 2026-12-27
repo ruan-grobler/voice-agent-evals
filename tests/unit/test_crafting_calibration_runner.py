@@ -1,12 +1,14 @@
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
 import pytest
 
 from tests.helpers import FakeLLM, agent, caller, make_scenario, reply
+from voice_agent_evals.adapters.retell import RetellClient
 from voice_agent_evals.agents import load_agent
 from voice_agent_evals.business import BusinessProfile
 from voice_agent_evals.calibration import (
@@ -290,6 +292,33 @@ class TestRunner:
         assert [r.status for r in result.runs] == ["pass", "skipped"]
         assert "budget of $0.01 reached" in (result.runs[1].error or "")
         assert result.provenance == "live Claude API"
+
+    def test_a_retell_agent_runs_live_and_only_live(
+        self,
+        project: Project,
+        scenarios: dict[str, Scenario],
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        def answer(
+            _self: RetellClient, method: str, path: str, body: dict[str, Any] | None = None
+        ) -> Any:
+            if path == "/create-chat":
+                return {"chat_id": "c1"}
+            return {"messages": [{"role": "agent", "content": "Hi, I'm the AI assistant."}]}
+
+        monkeypatch.setenv("RETELL_API_KEY", "test-key")
+        monkeypatch.setattr(RetellClient, "request", answer)
+        spec = replace(
+            load_agent(project, "v2"), adapter="retell", model="retell", retell_agent_id="agent_abc"
+        )
+        picked = [scenarios["04-opening-hours"]]
+        live = RunSettings(mode="live")
+        result = run_suite(project, spec, picked, live, client_factory=FakeFactory())
+        assert result.runs[0].transcript.turns[0].text == "Hi, I'm the AI assistant."
+        assert result.runs[0].status == "pass" and result.provenance == "live Retell agent"
+        for mode in ("replay", "record"):
+            with pytest.raises(ConfigError, match="live mode only"):
+                run_suite(project, spec, picked, RunSettings(mode=mode))
 
     def test_missing_cassette_is_an_error_not_a_crash(
         self, project: Project, scenarios: dict[str, Scenario]
